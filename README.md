@@ -34,15 +34,15 @@ Perangkat keras AMBALANCING MK3 terdiri atas unit robot dan unit remote joystick
 
 | No. | Komponen | Spesifikasi | Jumlah | Harga satuan (Rp) | Subtotal (Rp) |
 | ---: | --- | --- | ---: | ---: | ---: |
-| 1 | Mikrokontroler robot | ESP32 DevKit | 1 | — | — |
-| 2 | Mikrokontroler remote | ESP32 DevKit | 1 | — | — |
+| 1 | Mikrokontroler robot | ESP32 DevKit | 1 | 80.0000 | 80.000 |
+| 2 | Mikrokontroler remote | ESP32 DevKit | 1 | 80.000 | 80.000 |
 | 3 | Sensor IMU | MPU6050, accelerometer dan gyroscope 6-axis | 1 | 48.700 | 48.700 |
 | 4 | Motor driver | L9110S Dual H-Bridge (HG7881) | 1 | 12.500 | 12.500 |
 | 5 | Motor DC & Roda | TT DC Gear Motor, 3–6 V (suplai ditargetkan 5 V) | 2 | 10.600 | 21.200 |
-| 6 | Buck converter logika | LM2596, target output 5 V | 1 | — | — |
-| 7 | Buck converter motor | MP1584EN, target output 5 V | 1 | — | — |
-| 8 | Baterai robot | Li-ion 18650, 3,7 V per sel, konfigurasi seri (2S) | 2 | — | — |
-| 9 | Holder baterai | Holder untuk dua sel 18650 | 1 set | — | — |
+| 6 | Buck converter logika | LM2596, target output 5 V | 1 | 12.500 | 12.500 |
+| 7 | Buck converter motor | MP1584EN, target output 5 V | 1 | 7.500 | 7.500 |
+| 8 | Baterai robot | Li-ion 18650, 3,7 V per sel, konfigurasi seri (2S) | 2 | 18.000 | 36.000 |
+| 9 | Holder baterai | Holder untuk dua sel 18650 | 1 set | 9.800 | 9.800 |
 | 10 | Sasis / body | [Material dan dimensi sasis] | 1 (3d Print) | — | — |
 | 11 | Joystick analog | KY-023, dua sumbu | 1 (Meminjam) | — | — |
 | 12 | Kabel dan Jumper | Kabel penghubung komponen | 3 set | 30.000 | 30.000 |
