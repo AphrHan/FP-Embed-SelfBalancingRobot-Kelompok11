@@ -201,3 +201,380 @@ ESP32 pada robot beroperasi sebagai Wi-Fi Access Point sekaligus web server. ESP
 Web dashboard menyediakan antarmuka kalibrasi titik tegak, pengaturan parameter PID, pengaturan motor, monitoring data sensor, serta kontrol ARM/DISARM. Antarmuka ini memungkinkan pengaturan sistem secara real-time tanpa perubahan langsung pada source code maupun pengunggahan ulang firmware.
 
 SSID dan kata sandi pada firmware remote harus sesuai dengan konfigurasi access point robot agar komunikasi UDP dapat berlangsung.
+
+## 5. Implementasi Metode (Inti Teknis)
+
+### 5.1 Data Akuisisi dan Filtering
+
+AMBALANCING MK3 menggunakan sensor MPU6050 sebagai perangkat akuisisi data yang terdiri atas accelerometer dan gyroscope. Sensor tersebut berkomunikasi dengan ESP32 melalui protokol I2C untuk memperoleh data percepatan dan kecepatan sudut secara real-time.
+
+Accelerometer digunakan untuk memperoleh sudut kemiringan berdasarkan percepatan gravitasi, sedangkan gyroscope digunakan untuk mengukur kecepatan perubahan sudut robot. Accelerometer memiliki kelemahan berupa noise akibat getaran dan percepatan gerak robot, sementara gyroscope memiliki kelemahan berupa drift apabila dilakukan integrasi dalam jangka waktu tertentu.
+
+Untuk mengatasi kedua permasalahan tersebut, sistem menggunakan Complementary Filter yang menggabungkan data accelerometer dan gyroscope sehingga menghasilkan estimasi sudut yang lebih stabil.
+
+Persamaan Complementary Filter yang digunakan adalah:
+
+$$
+\theta_t = \alpha(\theta_{t-1}+\omega_t\Delta t)+(1-\alpha)\theta_{acc}
+$$
+
+Keterangan:
+
+- $\theta_t$ : sudut hasil filtering saat ini.
+- $\theta_{t-1}$ : sudut hasil filtering sebelumnya.
+- $\omega_t$ : kecepatan sudut dari gyroscope.
+- $\Delta t$ : interval waktu pembacaan sensor.
+- $\theta_{acc}$ : sudut hasil pembacaan accelerometer.
+- $\alpha$ : koefisien Complementary Filter.
+
+Pada firmware acuan, koefisien Complementary Filter yang digunakan adalah 0,98 dengan target frekuensi kontrol sebesar 200 Hz atau interval 5 ms.
+
+Selain Complementary Filter, sistem menggunakan Low-Pass Filter pada data gyroscope untuk mengurangi noise yang dapat memengaruhi komponen derivative pada PID controller.
+
+$$
+\omega_{filtered}=\beta\omega_t+(1-\beta)\omega_{filtered,prev}
+$$
+
+Koefisien Low-Pass Filter pada firmware acuan adalah 0,5.
+
+### 5.2 Kalibrasi Titik Keseimbangan
+
+Kalibrasi dilakukan untuk menentukan sudut referensi ketika robot berada pada titik keseimbangan mekanisnya. Nilai tersebut disimpan sebagai `uprightOffset`, yang digunakan untuk mengoreksi sudut hasil filtering.
+
+$$
+\theta_{corrected}=\theta_{filtered}-\theta_{offset}
+$$
+
+Dengan adanya kalibrasi ini, posisi keseimbangan robot direpresentasikan sebagai sudut 0°, meskipun posisi pemasangan sensor MPU6050 tidak menghasilkan pembacaan sudut mentah sebesar 0°.
+
+Kalibrasi dilakukan melalui web dashboard dengan menonaktifkan motor menggunakan fitur DISARM, memosisikan robot pada titik keseimbangannya, kemudian menetapkan posisi tersebut sebagai referensi sudut.
+
+### 5.3 Sistem Kontrol PID
+
+Sistem kendali AMBALANCING MK3 menggunakan Proportional-Integral-Derivative (PID) Controller untuk mempertahankan keseimbangan robot secara otomatis.
+
+PID controller bekerja dengan menghitung selisih antara sudut target dan sudut aktual robot. Selisih tersebut digunakan untuk menentukan besarnya koreksi yang diberikan kepada kedua motor DC.
+
+Persamaan error sudut adalah:
+
+$$
+e(t)=\theta_{target}-\theta_{corrected}
+$$
+
+Persamaan umum PID controller adalah:
+
+$$
+u(t)=K_pe(t)+K_i\int e(t)dt+K_d\frac{de(t)}{dt}
+$$
+
+Pada implementasi firmware, komponen derivative menggunakan data kecepatan sudut dari gyroscope yang telah melalui proses filtering.
+
+$$
+u(t)=K_pe(t)+K_i\int e(t)dt-K_d\omega_{filtered}
+$$
+
+Masing-masing komponen memiliki fungsi sebagai berikut:
+
+| Komponen | Fungsi |
+| --- | --- |
+| Proportional (Kp) | Memberikan koreksi berdasarkan besarnya error sudut robot. |
+| Integral (Ki) | Mengoreksi error yang terakumulasi terhadap waktu. |
+| Derivative (Kd) | Memberikan redaman berdasarkan kecepatan perubahan sudut untuk mengurangi osilasi. |
+
+Keluaran PID dibatasi pada rentang -255 hingga 255 sebelum diteruskan ke sistem pengendalian motor. Tanda keluaran menentukan arah koreksi, sedangkan besar keluarannya menentukan duty cycle PWM.
+
+Ketika robot mengalami kemiringan, kedua motor bergerak untuk memindahkan titik tumpu roda ke arah yang diperlukan sehingga robot dapat kembali mendekati titik keseimbangannya.
+
+### 5.4 Motor Deadband Compensation
+
+Motor DC TT memiliki karakteristik deadzone, yaitu kondisi ketika motor belum mampu berputar meskipun telah menerima sinyal PWM dengan nilai tertentu. Kondisi tersebut disebabkan oleh gesekan mekanis, karakteristik gearbox, dan beban motor.
+
+Untuk mengatasi permasalahan tersebut, firmware menerapkan motor deadband compensation dengan menetapkan nilai PWM minimum pada arah positif dan negatif.
+
+Kompensasi ini memungkinkan motor memberikan respons terhadap keluaran PID yang relatif kecil. Pengaturan PWM minimum dilakukan melalui web dashboard agar karakteristik aktuator dapat disesuaikan dengan kebutuhan keseimbangan robot.
+
+Nilai PWM minimum harus disesuaikan secara tepat karena nilai yang terlalu rendah dapat menyebabkan keterlambatan respons motor, sedangkan nilai yang terlalu tinggi dapat menghasilkan koreksi yang terlalu agresif dan meningkatkan osilasi.
+
+### 5.5 PID Tuning
+
+Proses PID tuning dilakukan menggunakan metode manual tuning atau trial and error dengan memperhatikan respons robot terhadap perubahan parameter kendali.
+
+Pengaturan parameter dilakukan secara real-time melalui web dashboard sehingga proses tuning tidak memerlukan pengunggahan ulang firmware ke ESP32.
+
+Proses tuning dilakukan dengan menyesuaikan nilai Kp untuk mendapatkan kekuatan koreksi yang sesuai, kemudian menyesuaikan Kd untuk meredam osilasi akibat perubahan sudut. Komponen integral dievaluasi untuk menghindari akumulasi error yang dapat memperbesar overshoot.
+
+Berdasarkan data pengujian tuning akhir, diperoleh konfigurasi sebagai berikut:
+
+| Parameter | Nilai |
+| --- | --- |
+| Kp | 40 |
+| Ki | Kontribusi integral 0 pada seluruh sampel |
+| Kd | [Isi nilai Kd pada dashboard final] |
+| Setpoint sudut | 0° |
+| Upright Offset | [Isi hasil kalibrasi final] |
+| Minimum PWM positif | [Isi parameter final] |
+| Minimum PWM negatif | [Isi parameter final] |
+| Complementary Filter | 0,98 berdasarkan firmware acuan |
+| Gyroscope Low-Pass Filter | 0,5 berdasarkan firmware acuan |
+| Control Loop | Target 200 Hz |
+| Resolusi PWM | 8-bit |
+| Batas keluaran PID | -255 hingga 255 |
+
+Nilai Kp sebesar 40 diperoleh berdasarkan hubungan antara error sudut dan komponen proportional pada data eksperimen. Seluruh sampel pengujian menunjukkan kontribusi integral sebesar nol sehingga respons kendali pada pengujian tersebut didominasi oleh komponen proportional dan derivative.
+
+### 5.6 Implementasi Wireless Controller dan Web Dashboard
+
+Sistem menggunakan dua ESP32 yang berkomunikasi melalui Wi-Fi dengan protokol UDP. ESP32 pada remote membaca nilai analog dari joystick KY-023, kemudian mengirimkan perintah gerakan kepada ESP32 pada robot.
+
+Perintah joystick digunakan untuk menyesuaikan target sudut dan arah belok robot, sedangkan PID controller tetap bekerja secara otomatis untuk mempertahankan keseimbangan.
+
+ESP32 pada robot juga berfungsi sebagai web server yang menyediakan web dashboard untuk melakukan:
+
+- Monitoring sudut kemiringan robot secara real-time.
+- Pengaturan parameter Kp, Ki, dan Kd.
+- Kalibrasi titik keseimbangan.
+- Pengaturan minimum PWM motor.
+- Aktivasi dan deaktivasi motor melalui fitur ARM/DISARM.
+- Penyimpanan parameter kendali.
+- Perekaman dan pengunduhan data pengujian dalam format CSV.
+
+Firmware juga dilengkapi dengan mekanisme fall detection untuk menghentikan motor ketika kemiringan robot melampaui batas keselamatan serta communication failsafe untuk menetralkan perintah gerakan ketika komunikasi dengan remote terputus.
+
+## 6. Hasil Pengujian dan Data Eksperimen
+
+Pengujian dilakukan untuk mengetahui kemampuan AMBALANCING MK3 dalam mempertahankan keseimbangan serta memberikan respons terhadap perubahan sudut dan gangguan eksternal.
+
+Data pengujian direkam melalui sistem telemetry firmware dalam format CSV. Pengujian terdiri atas dua kondisi, yaitu pengujian keseimbangan dalam kondisi diam dan pengujian pemulihan keseimbangan setelah diberikan gangguan.
+
+Masing-masing rekaman terdiri atas 300 sampel dengan interval pencatatan 10 ms atau frekuensi pencatatan nominal 100 Hz.
+
+Parameter yang direkam meliputi:
+
+- Waktu pengujian.
+- Sudut aktual robot.
+- Setpoint sudut.
+- Output PID.
+- Komponen proportional, integral, dan derivative.
+- Kecepatan sudut gyroscope.
+- PWM motor kiri dan kanan.
+
+### 6.1 Pengujian Data Akuisisi dan Filtering
+
+Complementary Filter digunakan untuk menghasilkan estimasi sudut yang menjadi masukan utama PID controller. Sudut hasil pengolahan sensor direpresentasikan melalui kolom `sudut_deg` pada data telemetry.
+
+Data tersebut digunakan untuk mengevaluasi perubahan sudut robot terhadap setpoint keseimbangan sebesar 0°.
+
+CSV pengujian memuat data sudut aktual dan kecepatan sudut gyroscope, tetapi tidak memuat data sudut mentah accelerometer dan sudut hasil filtering sebagai dua kolom terpisah. Oleh karena itu, evaluasi kuantitatif perbandingan raw angle dan filtered angle memerlukan rekaman sensor tambahan.
+
+### 6.2 Pengujian Keseimbangan dalam Kondisi Diam
+
+Pengujian kondisi diam dilakukan dengan target sudut sebesar 0° untuk mengetahui kemampuan robot dalam mempertahankan keseimbangan tanpa perintah perpindahan.
+
+![Grafik Respons Sudut Kondisi Diam](assets/sudut_kondisi_diam.png)
+
+Berdasarkan grafik, sudut robot mengalami osilasi di sekitar setpoint. Selama interval awal pengujian, robot mampu memberikan koreksi terhadap perubahan kemiringan dengan sebagian besar sampel berada dalam rentang ±5°.
+
+Pada detik ke-2,74, sudut robot mencapai -6,12° dan keluaran PID mencapai batas maksimum sebesar 255. Setelah kondisi tersebut, kemiringan robot terus meningkat hingga mencapai -26,81° pada akhir rekaman.
+
+![Grafik Respons PID dan PWM Kondisi Diam](assets/pwm_kondisi_diam.png)
+
+Grafik keluaran PID dan PWM menunjukkan bahwa sistem memberikan koreksi yang semakin besar ketika robot mengalami peningkatan error sudut. Namun, ketika keluaran mencapai batas maksimum, kemampuan koreksi motor tidak lagi mencukupi untuk mengembalikan robot menuju titik keseimbangan pada interval yang direkam.
+
+Hasil perhitungan pengujian kondisi diam adalah sebagai berikut:
+
+| Parameter | Hasil |
+| --- | ---: |
+| Jumlah sampel | 300 |
+| Rentang waktu rekaman | 0–2,99 s |
+| Setpoint | 0° |
+| Sudut minimum | -26,81° |
+| Sudut maksimum | 4,98° |
+| Mean Absolute Error (MAE) | 2,79° |
+| Root Mean Square Error (RMSE) | 4,65° |
+| Persentase sudut dalam rentang ±5° | 90,33% |
+| Persentase saturasi PID | 9,00% |
+
+Data eksperimen: [CSV Pengujian Kondisi Diam](assets/data_kondisi_diam.csv).
+
+### 6.3 Pengujian Pemulihan Gangguan
+
+Pengujian pemulihan gangguan dilakukan untuk mengetahui respons sistem kendali ketika robot mengalami perubahan sudut akibat gangguan eksternal.
+
+![Grafik Respons Sudut Pemulihan Gangguan](assets/sudut_pemulihan_gangguan.png)
+
+Berdasarkan grafik, robot mengalami perubahan sudut yang lebih besar dibandingkan dengan pengujian kondisi diam.
+
+Pada detik ke-1,85, sudut robot mencapai -12,36°. PID controller kemudian memberikan koreksi sehingga sudut robot kembali mendekati setpoint. Pada detik ke-2,02, sudut robot mencapai 0,22°.
+
+Perubahan tersebut menunjukkan bahwa sistem mampu memberikan respons pemulihan terhadap gangguan. Namun, robot masih mengalami overshoot dan belum mampu mempertahankan keseimbangan secara konsisten setelah pemulihan tersebut.
+
+Pada detik ke-2,83, keluaran PID kembali mencapai batas maksimum sebesar 255. Kemiringan robot kemudian meningkat hingga mencapai -29,74° pada akhir rekaman.
+
+![Grafik Respons PID dan PWM Pemulihan Gangguan](assets/pwm_pemulihan_gangguan.png)
+
+Hasil perhitungan pengujian pemulihan gangguan adalah sebagai berikut:
+
+| Parameter | Hasil |
+| --- | ---: |
+| Jumlah sampel | 300 |
+| Rentang waktu rekaman | 0–2,99 s |
+| Setpoint | 0° |
+| Sudut minimum | -29,74° |
+| Sudut maksimum | 5,54° |
+| Mean Absolute Error (MAE) | 3,79° |
+| Root Mean Square Error (RMSE) | 5,98° |
+| Persentase sudut dalam rentang ±5° | 81,33% |
+| Persentase saturasi PID | 15,67% |
+
+Data eksperimen: [CSV Pengujian Pemulihan Gangguan](assets/data_pemulihan_gangguan.csv).
+
+### 6.4 Perbandingan Hasil Pengujian
+
+Evaluasi performa keseimbangan dilakukan menggunakan Mean Absolute Error (MAE) dan Root Mean Square Error (RMSE).
+Semakin kecil nilai MAE dan RMSE, semakin kecil penyimpangan sudut aktual terhadap setpoint keseimbangan.
+
+| Parameter | Kondisi Diam | Pemulihan Gangguan |
+| --- | ---: | ---: |
+| Jumlah sampel | 300 | 300 |
+| MAE | 2,79° | 3,79° |
+| RMSE | 4,65° | 5,98° |
+| Sudut absolut maksimum | 26,81° | 29,74° |
+| Sudut dalam rentang ±5° | 90,33% | 81,33% |
+| Jumlah sampel saturasi PID | 27 | 47 |
+| Persentase saturasi PID | 9,00% | 15,67% |
+
+Hasil pengujian menunjukkan bahwa robot memiliki respons keseimbangan yang lebih baik pada kondisi diam dibandingkan dengan kondisi setelah diberikan gangguan. Gangguan eksternal meningkatkan besarnya error sudut dan frekuensi saturasi keluaran PID.
+
+Meskipun demikian, sistem mampu memberikan koreksi dan membawa sudut robot kembali mendekati setpoint pada sebagian interval pengujian. Hal tersebut menunjukkan bahwa algoritma kendali mampu menjalankan fungsi koreksi keseimbangan, tetapi masih memiliki keterbatasan dalam menangani gangguan yang relatif besar.
+
+### 6.5 Pengujian Performa Robot
+
+Berdasarkan video hasil tuning, robot mampu mempertahankan posisi tegak secara mandiri dan melakukan perpindahan pada permukaan datar selama beberapa detik tanpa bantuan langsung dari pengguna.
+
+Pada bagian awal video, robot masih beberapa kali diberikan bantuan untuk mencapai titik keseimbangan. Setelah dilepaskan, robot mampu melakukan koreksi melalui kedua roda dan mempertahankan keseimbangan sambil bergerak.
+
+| Jenis pengujian | Hasil | Status |
+| --- | --- | --- |
+| Balancing dalam kondisi diam | Sebagian besar sampel berada dalam rentang ±5° | Berhasil sebagian |
+| Pemulihan gangguan | Sudut kembali dari -12,36° menuju 0,22° | Berhasil melakukan pemulihan sementara |
+| Balancing mandiri | Robot mampu berdiri tanpa dipegang selama beberapa detik | Berhasil dalam interval demonstrasi |
+| Perpindahan robot | Robot mampu bergerak sambil mempertahankan keseimbangan sementara | Berhasil dalam interval demonstrasi |
+
+Pengujian performa lintasan secara kuantitatif disajikan melalui tabel berikut:
+
+| Percobaan | Jarak tempuh (m) | Waktu tempuh (s) | Kecepatan rata-rata (m/s) | Status |
+| --- | --- | --- | --- | --- |
+| 1 | [Isi data] | [Isi data] | [Isi data] | [Berhasil/Jatuh] |
+| 2 | [Isi data] | [Isi data] | [Isi data] | [Berhasil/Jatuh] |
+| 3 | [Isi data] | [Isi data] | [Isi data] | [Berhasil/Jatuh] |
+
+Kecepatan rata-rata robot dihitung menggunakan persamaan:
+
+$$
+v=\frac{s}{t}
+$$
+
+Keterangan:
+
+- $v$ : kecepatan rata-rata robot (m/s).
+- $s$ : jarak tempuh robot (m).
+- $t$ : waktu tempuh robot (s).
+
+Data jarak dan kecepatan tidak dapat ditentukan secara akurat dari CSV yang hanya memuat parameter sudut dan kontrol motor.
+
+## 7. Analisis Kendala dan Evaluasi
+
+### 7.1 Permasalahan Sistem Catu Daya
+
+Pada konfigurasi AMBALANCING MK2, sistem menggunakan satu buck converter MP1584EN untuk menyuplai ESP32 dan motor driver secara bersamaan.
+
+Penggunaan satu regulator menyebabkan bagian logika dan motor bergantung pada jalur tegangan yang sama. Ketika motor membutuhkan arus yang lebih besar, terdapat kemungkinan terjadinya penurunan tegangan yang memengaruhi kestabilan sistem.
+
+Selama pengujian, ditemukan kondisi ketika motor tidak dapat bergerak secara normal menggunakan baterai, tetapi dapat bergerak setelah ESP32 memperoleh suplai melalui USB. Pemeriksaan catu daya juga menunjukkan tegangan sekitar 4 V pada salah satu kondisi pengujian, lebih rendah daripada target suplai 5 V.
+
+Permasalahan tersebut menjadi dasar evaluasi sistem distribusi daya dan pengembangan arsitektur AMBALANCING MK3.
+
+Pada MK3, sistem catu daya menggunakan dua buck converter dengan fungsi yang berbeda:
+
+- LM2596 untuk menyuplai ESP32 dan bagian logika.
+- MP1584EN untuk menyuplai motor driver L9110S dan kedua motor DC.
+
+Pemisahan tersebut bertujuan untuk mengurangi pengaruh perubahan beban motor terhadap kestabilan suplai ESP32. Kedua jalur daya tetap menggunakan common ground sebagai referensi tegangan sistem.
+
+### 7.2 Permasalahan Deadzone Motor
+
+Motor DC TT memiliki batas minimum PWM untuk mengatasi gesekan awal dan mulai berputar. Kondisi tersebut menyebabkan motor tidak selalu memberikan respons yang sesuai terhadap keluaran PID yang relatif kecil.
+
+Untuk mengatasi permasalahan tersebut, firmware menerapkan motor deadband compensation sehingga keluaran kendali dapat disesuaikan dengan karakteristik motor.
+
+Namun, kompensasi PWM minimum juga dapat menyebabkan perubahan keluaran motor yang cukup besar ketika robot berada di sekitar setpoint. Oleh karena itu, penyesuaian minimum PWM menjadi bagian penting dalam proses tuning untuk memperoleh respons yang cukup cepat tanpa menghasilkan osilasi berlebihan.
+
+### 7.3 Osilasi dan Saturasi PID
+
+Salah satu kendala utama dalam sistem keseimbangan robot adalah osilasi akibat koreksi motor terhadap perubahan sudut.
+
+Ketika robot mengalami kemiringan, PID controller memberikan perintah kepada motor untuk mengembalikan posisi robot menuju setpoint. Apabila respons motor terlalu agresif, robot dapat mengalami overshoot. Sebaliknya, apabila respons motor terlalu lambat, robot dapat terjatuh sebelum koreksi selesai dilakukan.
+
+Berdasarkan data eksperimen, saturasi PID terjadi pada 9% sampel pengujian kondisi diam dan 15,67% sampel pengujian pemulihan gangguan.
+
+Pada kedua pengujian, terdapat kondisi ketika keluaran PID dan PWM motor telah mencapai batas maksimum sebesar 255, tetapi sudut robot tetap menjauhi setpoint.
+
+Kondisi tersebut menunjukkan bahwa sistem mencapai batas keluaran kendali yang tersedia. Keterbatasan torsi motor, kemampuan motor driver, kondisi catu daya, serta dinamika mekanis robot merupakan beberapa faktor yang dapat memengaruhi kemampuan pemulihan keseimbangan.
+
+Penyesuaian parameter proportional dan derivative dilakukan untuk memperoleh respons koreksi yang lebih sesuai dan mengurangi osilasi.
+
+### 7.4 Pengaruh Mekanis dan Distribusi Massa
+
+Self-balancing robot memiliki karakteristik inverted pendulum yang dipengaruhi oleh posisi pusat gravitasi, distribusi massa, momen inersia, dan kemampuan aktuator.
+
+Distribusi massa yang tidak seimbang dapat menyebabkan robot memiliki kecenderungan bergerak atau terjatuh ke arah tertentu. Selain itu, kemampuan motor dalam mengoreksi kemiringan dipengaruhi oleh massa robot dan beban yang diterima kedua roda.
+
+Kalibrasi upright offset digunakan untuk menentukan titik keseimbangan mekanis robot sehingga setpoint kendali sesuai dengan kondisi fisik sistem.
+
+### 7.5 Evaluasi Logika Firmware
+
+Sistem kendali AMBALANCING MK3 menggunakan sudut kemiringan dan kecepatan sudut sebagai feedback utama. Pendekatan ini memungkinkan robot memberikan koreksi berdasarkan perubahan orientasi tubuh robot.
+
+Namun, sistem belum menggunakan rotary encoder untuk memperoleh feedback kecepatan roda. Akibatnya, firmware tidak dapat mengukur secara langsung kecepatan translasi robot ketika sudutnya telah mendekati setpoint.
+
+Kondisi tersebut dapat menyebabkan robot tetap memiliki momentum gerak meskipun posisi tubuhnya telah mendekati titik keseimbangan.
+
+Pengembangan sistem kendali menggunakan feedback kecepatan roda dan metode Cascade PID dapat menjadi alternatif untuk meningkatkan kestabilan robot ketika bergerak. Metode tersebut merupakan rekomendasi pengembangan dan belum menjadi bagian dari implementasi yang diuji.
+
+### 7.6 Evaluasi Keseluruhan Sistem
+
+| Kendala | Analisis | Solusi atau evaluasi |
+| --- | --- | --- |
+| Penurunan tegangan suplai | Beban motor berpotensi memengaruhi suplai logika | Pemisahan regulator pada MK3 |
+| Motor tidak langsung merespons PWM kecil | Karakteristik deadzone motor TT | Motor deadband compensation |
+| Noise sensor IMU | Getaran dan perubahan percepatan robot | Complementary Filter dan Low-Pass Filter |
+| Osilasi keseimbangan | Respons koreksi motor belum optimal | Real-time PID tuning |
+| Ketidaksesuaian titik tegak | Perbedaan orientasi sensor dan titik keseimbangan mekanis | Kalibrasi upright offset |
+| Saturasi keluaran kendali | Keluaran PID mencapai batas PWM maksimum | Evaluasi PID, aktuator, dan catu daya |
+| Momentum gerakan robot | Belum terdapat feedback kecepatan roda | Rekomendasi penggunaan encoder dan Cascade PID |
+
+Secara keseluruhan, pengembangan AMBALANCING MK2 menjadi MK3 menghasilkan arsitektur distribusi daya yang lebih terpisah antara bagian logika dan aktuator. Integrasi sistem filtering, PID controller, motor compensation, dan web dashboard memungkinkan proses pengujian serta evaluasi robot dilakukan secara lebih terstruktur berdasarkan data telemetry.
+
+## 8. Kesimpulan dan Video Demonstrasi
+
+### 8.1 Kesimpulan
+
+Berdasarkan implementasi dan hasil pengujian, AMBALANCING MK3 berhasil mengintegrasikan ESP32, sensor MPU6050, motor driver L9110S, dan dua motor DC TT menjadi sistem self-balancing robot dengan mekanisme kendali umpan balik.
+
+Penggunaan Complementary Filter dan Low-Pass Filter menghasilkan estimasi sudut dan kecepatan sudut yang digunakan oleh PID controller untuk menentukan koreksi keseimbangan. Sistem juga dilengkapi dengan wireless joystick controller dan web dashboard yang memungkinkan kalibrasi, monitoring, serta penyesuaian parameter kendali secara real-time.
+
+Pengembangan arsitektur dari MK2 menjadi MK3 dilakukan melalui pemisahan suplai daya logika dan motor menggunakan LM2596 dan MP1584EN untuk mengurangi pengaruh perubahan beban motor terhadap sistem kendali.
+
+Berdasarkan hasil pengujian, robot memperoleh Mean Absolute Error sebesar 2,79° pada kondisi diam dan 3,79° pada kondisi pemulihan gangguan. Persentase sudut yang berada dalam rentang ±5° mencapai 90,33% pada pengujian kondisi diam dan 81,33% pada pengujian pemulihan gangguan.
+
+Robot juga mampu mempertahankan keseimbangan secara mandiri selama beberapa detik dan melakukan pemulihan sudut setelah mengalami gangguan. Meskipun demikian, sistem masih memiliki keterbatasan ketika menghadapi perubahan sudut yang besar dan kondisi saturasi motor.
+
+Dengan demikian, proyek AMBALANCING MK3 telah menunjukkan kemampuan dasar self-balancing robot berbasis sistem embedded, sekaligus menyediakan sistem monitoring dan tuning yang mendukung evaluasi performa secara langsung.
+
+### 8.2 Video Demonstrasi
+
+Video berikut merupakan dokumentasi hasil tuning terbaik AMBALANCING MK3 yang menunjukkan kemampuan robot dalam memberikan koreksi keseimbangan, berdiri secara mandiri, dan melakukan perpindahan pada permukaan datar.
+
+**[Video Demonstrasi AMBALANCING MK3](assets/video_tuning_final.mp4)**
+
+Video tersebut memperlihatkan implementasi sistem kendali keseimbangan secara langsung sebagai hasil integrasi perangkat keras dan firmware AMBALANCING MK3.
