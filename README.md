@@ -460,14 +460,6 @@ Pada bagian awal video, robot masih beberapa kali diberikan bantuan untuk mencap
 | Balancing mandiri | Robot mampu berdiri tanpa dipegang selama beberapa detik | Berhasil dalam interval demonstrasi |
 | Perpindahan robot | Robot mampu bergerak sambil mempertahankan keseimbangan sementara | Berhasil dalam interval demonstrasi |
 
-Pengujian performa lintasan secara kuantitatif disajikan melalui tabel berikut:
-
-| Percobaan | Jarak tempuh (m) | Waktu tempuh (s) | Kecepatan rata-rata (m/s) | Status |
-| --- | --- | --- | --- | --- |
-| 1 | [Isi data] | [Isi data] | [Isi data] | [Berhasil/Jatuh] |
-| 2 | [Isi data] | [Isi data] | [Isi data] | [Berhasil/Jatuh] |
-| 3 | [Isi data] | [Isi data] | [Isi data] | [Berhasil/Jatuh] |
-
 Kecepatan rata-rata robot dihitung menggunakan persamaan:
 
 $$
@@ -575,6 +567,8 @@ Dengan demikian, proyek AMBALANCING MK3 telah menunjukkan kemampuan dasar self-b
 
 Video berikut merupakan dokumentasi hasil tuning terbaik AMBALANCING MK3 yang menunjukkan kemampuan robot dalam memberikan koreksi keseimbangan, berdiri secara mandiri, dan melakukan perpindahan pada permukaan datar.
 
-**[Video Demonstrasi AMBALANCING MK3](assets/video_tuning_final.mp4)**
 
+https://github.com/user-attachments/assets/39f2b6c4-ffe2-424d-bc39-34805b85df06
+
+ 
 Video tersebut memperlihatkan implementasi sistem kendali keseimbangan secara langsung sebagai hasil integrasi perangkat keras dan firmware AMBALANCING MK3.
