@@ -46,7 +46,7 @@ Perangkat keras AMBALANCING MK3 terdiri atas unit robot dan unit remote joystick
 | 10 | Sasis / body | [Material dan dimensi sasis] | 1 (3d Print) | — | — |
 | 11 | Joystick analog | KY-023, dua sumbu | 1 (Meminjam) | — | — |
 | 12 | Kabel dan Jumper | Kabel penghubung komponen | 3 set | 30.000 | 30.000 |
-| | **Total biaya riil** | | | | **[Rp …]** |
+| | **Total biaya riil** | | | | **[Rp 338.200]** |
 
 ## 4. Arsitektur Sistem dan Wiring Diagram
 
