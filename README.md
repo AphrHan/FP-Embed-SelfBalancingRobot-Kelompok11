@@ -6,9 +6,9 @@
 
 | Nama lengkap anggota | NRP |
 | --- | --- |
-| [Nama anggota 1] | [NRP] |
-| [Nama anggota 2] | [NRP] |
-| [Nama anggota lainnya] | [NRP] |
+| Ahmad Hanif Al-Fatih | 5024241048 |
+| Kun Alimul Ibad | 5024241026 |
+| Lu'bah Al'Aini | 5024241082 |
 
 ## 2. Latar Belakang dan Tujuan
 
@@ -27,11 +27,6 @@ Robot dilengkapi remote joystick berbasis ESP32 dengan komunikasi Wi-Fi UDP sert
 - Mengendalikan gerakan maju, mundur, dan belok melalui remote joystick nirkabel.
 - Menyediakan antarmuka web untuk kalibrasi, pengaturan parameter kendali, dan pemantauan kondisi robot.
 - Mencapai kemampuan bergerak maju tanpa kehilangan keseimbangan sesuai target performa sistem.
-
-| Parameter performa | Target |
-| --- | --- |
-| Jarak tempuh maju tanpa jatuh | [Target jarak dalam meter] |
-| Kecepatan berjalan maju | [Target kecepatan dalam m/s] |
 
 ## 3. Spesifikasi Hardware dan Bill of Materials (BOM)
 
