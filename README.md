@@ -31,7 +31,6 @@ Pada proyek AMBALANCING MK2, ESP32 digunakan sebagai mikrokontroler utama untuk 
 | Jarak tempuh maju tanpa jatuh | [Isi target dalam meter sesuai ketentuan pengujian] |
 | Kecepatan berjalan maju | [Isi target dalam m/s] |
 
-> Target performa di atas belum ditetapkan dalam data yang tersedia. Nilai hasil pengujian akan dilaporkan setelah pengujian lintasan selesai.
 
 ## 3. Spesifikasi Hardware dan Bill of Materials (BOM)
 
