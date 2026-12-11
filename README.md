@@ -58,7 +58,10 @@ Sistem AMBALANCING terdiri atas unit kendali robot, unit remote joystick, dan we
 
 #### 4.1.1 AMBALANCING MK2 — Konfigurasi Awal
 
-![Wiring diagram AMBALANCING MK2](assets/wiring_mk2.png)
+![Wiring diagram AMBALANCING MK2]
+
+<img width="2560" height="2043" alt="image" src="https://github.com/user-attachments/assets/27dbcd9b-1042-4225-9bf2-c8874f249562" />
+
 
 *Gambar 1. Wiring diagram AMBALANCING MK2 dengan satu buck converter.*
 
@@ -68,7 +71,10 @@ Konfigurasi ini memiliki rangkaian distribusi daya yang sederhana. Namun, penggu
 
 #### 4.1.2 AMBALANCING MK3 — Konfigurasi Akhir
 
-![Wiring diagram AMBALANCING MK3](assets/wiring_mk3.png)
+![Wiring diagram AMBALANCING MK3]
+
+<img width="2560" height="2043" alt="image" src="https://github.com/user-attachments/assets/049b4c62-02ef-4126-8b53-3170c4e26eb5" />
+
 
 *Gambar 2. Wiring diagram AMBALANCING MK3 dengan pemisahan regulator daya logika dan daya motor.*
 
