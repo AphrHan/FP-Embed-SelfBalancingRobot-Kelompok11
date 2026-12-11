@@ -7,7 +7,7 @@
 | Nama lengkap anggota | NRP |
 | --- | --- |
 | Ahmad Hanif Al-Fatih | 5024241048 |
-| Kun Alimul Ibad | 50242410 |
+| Kun Alimul Ibad | 5024241026 |
 | Lu'bah Al-Aini | 50242410 |
 
 ## 2. Latar Belakang dan Tujuan
