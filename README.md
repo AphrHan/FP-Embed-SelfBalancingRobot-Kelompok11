@@ -36,18 +36,16 @@ Perangkat keras AMBALANCING MK3 terdiri atas unit robot dan unit remote joystick
 | ---: | --- | --- | ---: | ---: | ---: |
 | 1 | Mikrokontroler robot | ESP32 DevKit | 1 | — | — |
 | 2 | Mikrokontroler remote | ESP32 DevKit | 1 | — | — |
-| 3 | Sensor IMU | MPU6050, accelerometer dan gyroscope 6-axis | 1 | — | — |
-| 4 | Motor driver | L9110S Dual H-Bridge (HG7881) | 1 | — | — |
-| 5 | Motor DC | TT DC Gear Motor, 3–6 V (suplai ditargetkan 5 V) | 2 | — | — |
+| 3 | Sensor IMU | MPU6050, accelerometer dan gyroscope 6-axis | 1 | 48.700 | 48.700 |
+| 4 | Motor driver | L9110S Dual H-Bridge (HG7881) | 1 | 12.500 | 12.500 |
+| 5 | Motor DC & Roda | TT DC Gear Motor, 3–6 V (suplai ditargetkan 5 V) | 2 | 10.600 | 21.200 |
 | 6 | Buck converter logika | LM2596, target output 5 V | 1 | — | — |
 | 7 | Buck converter motor | MP1584EN, target output 5 V | 1 | — | — |
 | 8 | Baterai robot | Li-ion 18650, 3,7 V per sel, konfigurasi seri (2S) | 2 | — | — |
 | 9 | Holder baterai | Holder untuk dua sel 18650 | 1 set | — | — |
-| 10 | Roda | Roda motor TT | 2 | — | — |
-| 11 | Sasis / body | [Material dan dimensi sasis] | 1 set | — | — |
-| 12 | Joystick analog | KY-023, dua sumbu | 1 | — | — |
-| 13 | Kabel dan konektor | Kabel penghubung komponen | 1 set | — | — |
-| 14 | Sumber daya remote | [Jenis dan spesifikasi sumber daya remote] | 1 set | — | — |
+| 10 | Sasis / body | [Material dan dimensi sasis] | 1 (3d Print) | — | — |
+| 11 | Joystick analog | KY-023, dua sumbu | 1 (Meminjam) | — | — |
+| 12 | Kabel dan Jumper | Kabel penghubung komponen | 1 set | — | — |
 | | **Total biaya riil** | | | | **[Rp …]** |
 
 ## 4. Arsitektur Sistem dan Wiring Diagram
